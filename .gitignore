@@ -13,3 +13,9 @@ env.bak/
 venv.bak/
 
 custom_output
+
+# Various things
+*.pdf
+*.zip
+*.png
+*.jpg
