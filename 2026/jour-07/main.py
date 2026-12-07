@@ -3,6 +3,7 @@ import sys
 
 import networkx
 import pygraphviz as pgv
+from matplotlib import pyplot as plt
 
 RE_LOCATION = re.compile(r"(\w+) is at (\d+),(\d+)")
 RE_SHIFT = re.compile(r"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)")
@@ -22,18 +23,51 @@ def visualize_graph(
     A: pgv.AGraph = pgv.AGraph(directed=True)
 
     # Add nodes
-    for node, attr in graph.nodes(data=True):
+    for node, attrs in graph.nodes(data=True):
         fillcolor = "red" if node in {"X", "SHOVEL", "HMVF"} else "white"
-        fillcolor = "yellow" if attr.get("has_pos") else fillcolor
+        fillcolor = "yellow" if attrs.get("has_pos") else fillcolor
         A.add_node(node, fillcolor=fillcolor, style="filled")
 
     # Add edges
-    for src, dst in graph.edges():
-        A.add_edge(src, dst)
+    for src, dst, attrs in graph.edges(data=True):
+        fillcolor = {"shift": "green", "between": "blue"}.get(
+            attrs.get("type") or "", "black"
+        )
+        A.add_edge(
+            src,
+            dst,
+            label=attrs.get("type"),
+            labelfontsize=12,
+            labelfloat=True,
+            color=fillcolor,
+            fillcolor=fillcolor,
+            penwidth=0.5,
+        )
 
     # Optional prog=\['neato'|'dot'|'twopi'|'circo'|'fdp'|'nop'\]
     A.layout()
     A.draw(filename)
+
+
+def make_graph(
+    locations: dict[str, pos_t],
+    shifts: dict[str, tuple[str, pos_t]],
+    between: dict[str, tuple[str, str]],
+):
+
+    graph: networkx.DiGraph[str] = networkx.DiGraph()
+
+    for node in locations:
+        graph.add_node(node, has_pos=True)
+
+    for new_node, (other_node, _) in shifts.items():
+        _ = graph.add_edge(other_node, new_node, type="shift")
+
+    for new_node, (a, b) in between.items():
+        _ = graph.add_edge(a, new_node, type="between")
+        _ = graph.add_edge(b, new_node, type="between")
+
+    return graph
 
 
 def read_datas():
@@ -79,7 +113,9 @@ def get_location(
     if name in shifts:
         node, (dx, dy) = shifts[name]
         x, y = get_location(node, locations, shifts, between)
-        return (x + dx, y + dy)
+        pos = (x + dx, y + dy)
+        locations[name] = pos
+        return pos
 
     if name in between:
         a, b = between[name]
@@ -87,6 +123,7 @@ def get_location(
         xb, yb = get_location(b, locations, shifts, between)
         x = (xa + xb) // 2
         y = (ya + yb) // 2
+        locations[name] = (x, y)
         return x, y
 
     raise ValueError(f"name {name} not in known locations")
@@ -101,27 +138,6 @@ def find_shovel(
     return get_location("SHOVEL", locations, shifts, between)
 
 
-def make_graph(
-    locations: dict[str, pos_t],
-    shifts: dict[str, tuple[str, pos_t]],
-    between: dict[str, tuple[str, str]],
-):
-
-    graph: networkx.DiGraph[str] = networkx.DiGraph()
-
-    for node in locations:
-        graph.add_node(node, has_pos=True)
-
-    for new_node, (other_node, _) in shifts.items():
-        _ = graph.add_edge(other_node, new_node)
-
-    for new_node, (a, b) in between.items():
-        _ = graph.add_edge(a, new_node)
-        _ = graph.add_edge(b, new_node)
-
-    return graph
-
-
 def main():
 
     lines = read_datas()
@@ -130,11 +146,25 @@ def main():
     x, y = get_location("SHOVEL", locations, shifts, between)
     print(f"{x},{y}")
 
-    graph = make_graph(locations, shifts, between)
-    visualize_graph(graph, "graph.pdf")
+    errors = 0
+    for node in shifts.keys() | between.keys():
+        try:
+            _ = get_location(node, locations, shifts, between)
+        except ValueError:
+            errors += 1
 
-    x, y = get_location("X", locations, shifts, between)
-    print(f"{x},{y}")
+    print(f"Got {errors} errors (/{len(lines)} nodes)")
+
+    xs, ys = zip(*locations.values())
+    plt.scatter(xs, ys)
+    plt.gca().set_aspect("equal")
+    plt.show()
+
+    # graph = make_graph(locations, shifts, between)
+    # visualize_graph(graph, "graph.pdf")
+    #
+    # x, y = get_location("X", locations, shifts, between)
+    # print(f"{x},{y}")
 
 
 main()
