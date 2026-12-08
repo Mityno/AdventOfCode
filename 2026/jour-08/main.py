@@ -1,4 +1,4 @@
-import bisect
+import math
 
 
 def read_datas():
@@ -12,7 +12,6 @@ def read_datas():
 def get_password(seed: str, start: int, length: int):
 
     start -= 1
-    last = start + length
     buffer = seed
     n = 0
     while len(buffer) < start + length:
@@ -25,20 +24,18 @@ def get_password(seed: str, start: int, length: int):
     return buffer[start : start + length]
 
 
-def get_password_opt(seed: str, start: int, length: int):
+def get_group(k: int):
+    return int((1 + math.sqrt(1 + 8 * k)) / 2) - 1
 
-    sum_of_ints: list[int] = []
-    curr = 0
-    for i in range(1, 15000000):
-        curr += i
-        sum_of_ints.append(curr)
+
+def get_password_opt(seed: str, start: int, length: int):
 
     out: list[str] = []
     for index in range(start - 1, start + length - 1):
         while index >= len(seed):
             generated_index = index - len(seed) + 1
-            n = bisect.bisect_left(sum_of_ints, generated_index)
-            value = sum_of_ints[n - 1] if n > 0 else 0
+            n = get_group(generated_index - 1)
+            value = n * (n + 1) // 2
             shift = generated_index - value
             new_index = 2 * n - (shift - 1)
             index = new_index
