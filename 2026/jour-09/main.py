@@ -16,28 +16,25 @@ def repair_board(board: list[str]) -> list[str]:
     traces_neighbors = {(x, y): [0, 0, 0, 0] for (x, y) in broken_traces}
 
     for x, y in broken_traces:
-        if y > 0 and board[y - 1][x] in "F7":
+        if y > 0 and board[y - 1][x] in "F7|":
             traces_neighbors[(x, y)][0] = 1
-        elif y == 0 or board[y - 1][x] in "LJ#":
+        elif y == 0 or board[y - 1][x] in "LJ#-":
             traces_neighbors[(x, y)][0] = -1
 
-        if y < n - 1 and board[y + 1][x] in "LJ":
+        if y < n - 1 and board[y + 1][x] in "LJ|":
             traces_neighbors[(x, y)][1] = 1
-        elif y == n - 1 or board[y + 1][x] in "F7#":
+        elif y == n - 1 or board[y + 1][x] in "F7#-":
             traces_neighbors[(x, y)][1] = -1
 
-        if x > 0 and board[y][x - 1] in "FL":
+        if x > 0 and board[y][x - 1] in "FL-":
             traces_neighbors[(x, y)][2] = 1
-        elif x == 0 or board[y][x - 1] in "7J#":
+        elif x == 0 or board[y][x - 1] in "7J#|":
             traces_neighbors[(x, y)][2] = -1
 
-        if x < n - 1 and board[y][x + 1] in "7J":
+        if x < n - 1 and board[y][x + 1] in "7J-":
             traces_neighbors[(x, y)][3] = 1
-        elif x == n - 1 or board[y][x + 1] in "FL#":
+        elif x == n - 1 or board[y][x + 1] in "FL#|":
             traces_neighbors[(x, y)][3] = -1
-
-    print(broken_traces)
-    print(traces_neighbors)
 
     new_board = [list(line) for line in board]
     changed = True
@@ -58,18 +55,42 @@ def repair_board(board: list[str]) -> list[str]:
         for x, y in have_solution:
             neighbors = traces_neighbors.pop((x, y))
             match neighbors:
-                case [1, _, 1, _]:
+                case [1, 1, _, _] | [_, _, -1, -1]:
+                    letter = "|"
+                case [_, _, 1, 1] | [-1, -1, _, _]:
+                    letter = "-"
+                case [1, _, 1, _] | [_, -1, _, -1]:
                     letter = "J"
-                case [1, _, 1, _]:
-                    letter = "J"
-                case [1, _, 1, _]:
-                    letter = "J"
-                case [1, _, 1, _]:
-                    letter = "J"
-                case [1, _, 1, _]:
-                    letter = "J"
-        print(sorted(have_solution))
-        break
+                case [1, _, _, 1] | [_, -1, -1, _]:
+                    letter = "L"
+                case [_, 1, 1, _] | [-1, _, _, -1]:
+                    letter = "7"
+                case [_, 1, _, 1] | [-1, _, -1, _]:
+                    letter = "F"
+                case _:
+                    raise ValueError(
+                        f"could not find appropriate letter for neighbors {neighbors}"
+                    )
+
+            if y > 0:
+                up = (x, y - 1)
+                if up in traces_neighbors:
+                    traces_neighbors[up][1] = 1 if letter in "LJ|" else -1
+            if y < n - 1:
+                down = (x, y + 1)
+                if down in traces_neighbors:
+                    traces_neighbors[down][0] = 1 if letter in "F7|" else -1
+            if x > 0:
+                left = (x - 1, y)
+                if left in traces_neighbors:
+                    traces_neighbors[left][3] = 1 if letter in "7J-" else -1
+            if x < n - 1:
+                right = (x + 1, y)
+                if right in traces_neighbors:
+                    traces_neighbors[right][2] = 1 if letter in "FL-" else -1
+            new_board[y][x] = letter
+
+    board = list(map("".join, new_board))
     return board
 
 
