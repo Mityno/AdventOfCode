@@ -1,3 +1,4 @@
+import functools
 import sys
 from typing import Callable
 
@@ -131,21 +132,30 @@ def run_reverse_instructions_dfs(goal: int, instructions: list[instruction_t]):
 
     solutions: set[int] = set()
 
-    def inner(acc: int, index: int):
+    # @functools.cache
+    def inner(acc: int, index: int) -> int:
         if index < 0:
-            print(len(solutions))
-            solutions.add(acc)
-            return
+            # if len(solutions) // 1e6 and len(solutions) % 1e6 == 0:
+            #     print(len(solutions))
+            # solutions.add(acc)
+            return 1
+        if index > 70:
+            print(index)
+
+        count = 0
 
         operation, predicate = instructions[index]
         prev = operation(acc)
         if predicate(prev):
-            inner(prev, index - 1)
+            count += inner(prev, index - 1)
 
         if not predicate(acc):
-            inner(acc, index - 1)
+            count += inner(acc, index - 1)
 
-    inner(goal, len(instructions) - 1)
+        return count
+
+    count = inner(goal, len(instructions) - 1)
+    return count
     return solutions
 
 
@@ -181,8 +191,9 @@ def main():
 
     reverse_instructions = parse_reverse_instructions(raw_instructions)
     # location_ids = run_reverse_instructions(2026, reverse_instructions)
-    location_ids = run_reverse_instructions_dfs(2026, reverse_instructions)
-    print(len(location_ids))
+    # location_ids = run_reverse_instructions_dfs(2026, reverse_instructions)
+    location_count = run_reverse_instructions_dfs(2026, reverse_instructions)
+    print(location_count)
 
 
 main()
